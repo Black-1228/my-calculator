@@ -1,0 +1,59 @@
+
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create Android project
+        run: |
+          flutter create \
+            --platforms=android \
+            --project-name=my_calculator \
+            --org=com.example \
+            build_project
+
+      - name: Copy calculator source
+        run: |
+          cp pubspec.yaml build_project/pubspec.yaml
+          cp -r lib build_project/lib
+
+      - name: Get dependencies
+        working-directory: build_project
+        run: flutter pub get
+
+      - name: Build APK
+        working-directory: build_project
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: my-calculator-android
+          path: build_project/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
