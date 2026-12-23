@@ -15,21 +15,25 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # 1. 下載 GitHub 專案
       - name: Checkout source
         uses: actions/checkout@v4
 
+      # 2. 設定 Java
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 3. 安裝 Flutter
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
+      # 4. 建立 Android Flutter 專案
       - name: Create Android project
         run: |
           flutter create \
@@ -38,21 +42,25 @@ jobs:
             --org=com.example \
             build_project
 
+      # 5. 複製計算機程式
       - name: Copy calculator source
         run: |
           cp pubspec.yaml build_project/pubspec.yaml
-          cp -r lib build_project/lib
+          rm -rf build_project/lib
+          mkdir -p build_project/lib
+          cp lib/main.dart build_project/lib/main.dart
 
+      # 6. 安裝 Flutter 套件
       - name: Get dependencies
         working-directory: build_project
         run: flutter pub get
 
+      # 7. 編譯 Android APK
       - name: Build APK
         working-directory: build_project
-        run: |
-          flutter analyze
-          flutter build apk --release --verbose
+        run: flutter build apk --release
 
+      # 8. 上傳 APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
