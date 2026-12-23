@@ -26,14 +26,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # 3. 安裝 Flutter
+      # 3. 設定 Gradle 快取
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # 4. 安裝 Flutter
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      # 4. 建立 Android Flutter 專案
+      # 5. 建立 Android Flutter 專案
       - name: Create Android project
         run: |
           flutter create \
@@ -42,25 +46,52 @@ jobs:
             --org=com.example \
             build_project
 
-      # 5. 複製計算機程式
-      - name: Copy calculator source
+      # 6. 複製計算機程式及 Icon 圖片
+      - name: Copy calculator source and icon
         run: |
           cp pubspec.yaml build_project/pubspec.yaml
+
           rm -rf build_project/lib
           mkdir -p build_project/lib
           cp lib/main.dart build_project/lib/main.dart
 
-      # 6. 安裝 Flutter 套件
+          mkdir -p build_project/assets/icon
+          cp assets/icon/app_icon.png build_project/assets/icon/app_icon.png
+
+      # 7. 安裝 Flutter 套件（失敗時重試）
       - name: Get dependencies
         working-directory: build_project
-        run: flutter pub get
+        run: |
+          for i in 1 2 3; do
+            flutter pub get && break
+            if [ "$i" -eq 3 ]; then
+              echo "Flutter dependencies download failed."
+              exit 1
+            fi
+            echo "Retrying flutter pub get in 30 seconds..."
+            sleep 30
+          done
 
-      # 7. 編譯 Android APK
+      # 8. 產生 Android App Icon
+      - name: Generate App Icon
+        working-directory: build_project
+        run: dart run flutter_launcher_icons
+
+      # 9. 編譯 Android APK（失敗時重試）
       - name: Build APK
         working-directory: build_project
-        run: flutter build apk --release
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release && break
+            if [ "$i" -eq 3 ]; then
+              echo "APK build failed."
+              exit 1
+            fi
+            echo "Retrying APK build in 30 seconds..."
+            sleep 30
+          done
 
-      # 8. 上傳 APK
+      # 10. 上傳 APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
