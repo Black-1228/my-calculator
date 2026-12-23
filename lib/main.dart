@@ -1,9 +1,7 @@
 
 import 'package:flutter/material.dart';
 
-void main() {
-  runApp(const CalculatorApp());
-}
+void main() => runApp(const CalculatorApp());
 
 class CalculatorApp extends StatelessWidget {
   const CalculatorApp({super.key});
@@ -28,22 +26,30 @@ class CalculatorPage extends StatefulWidget {
 
 class _CalculatorPageState extends State<CalculatorPage> {
   String display = '0';
-  double? firstNumber;
-  String? operator;
+  double? first;
+  String? operation;
   bool newNumber = true;
 
-  void press(String value) {
+  String format(double n) {
+    if (!n.isFinite) return '錯誤';
+    if (n.abs() >= 1e15) return n.toStringAsExponential(6);
+    if (n == n.truncateToDouble()) return n.toInt().toString();
+    return n.toStringAsPrecision(10)
+        .replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
+  void press(String v) {
     setState(() {
-      if (value == 'AC') {
+      if (v == 'AC') {
         display = '0';
-        firstNumber = null;
-        operator = null;
+        first = null;
+        operation = null;
         newNumber = true;
         return;
       }
 
-      if (value == '+/-') {
-        if (display != '0') {
+      if (v == '+/-') {
+        if (display != '0' && display != '錯誤') {
           display = display.startsWith('-')
               ? display.substring(1)
               : '-$display';
@@ -51,55 +57,52 @@ class _CalculatorPageState extends State<CalculatorPage> {
         return;
       }
 
-      if (value == '%') {
-        final n = double.tryParse(display) ?? 0;
-        display = format(n / 100);
+      if (v == '%') {
+        final n = double.tryParse(display);
+        if (n != null) display = format(n / 100);
         return;
       }
 
-      if (['+', '-', '×', '÷'].contains(value)) {
-        firstNumber = double.tryParse(display) ?? 0;
-        operator = value;
+      if (['+', '-', '×', '÷'].contains(v)) {
+        first = double.tryParse(display);
+        operation = v;
         newNumber = true;
         return;
       }
 
-      if (value == '=') {
-        if (firstNumber == null || operator == null) return;
-
+      if (v == '=') {
+        if (first == null || operation == null) return;
         final second = double.tryParse(display) ?? 0;
-        double result = 0;
+        double result;
 
-        switch (operator) {
+        switch (operation) {
           case '+':
-            result = firstNumber! + second;
-            break;
+            result = first! + second;
           case '-':
-            result = firstNumber! - second;
-            break;
+            result = first! - second;
           case '×':
-            result = firstNumber! * second;
-            break;
+            result = first! * second;
           case '÷':
             if (second == 0) {
               display = '錯誤';
-              firstNumber = null;
-              operator = null;
+              first = null;
+              operation = null;
               newNumber = true;
               return;
             }
-            result = firstNumber! / second;
-            break;
+            result = first! / second;
+          default:
+            return;
         }
 
         display = format(result);
-        firstNumber = null;
-        operator = null;
+        first = null;
+        operation = null;
         newNumber = true;
         return;
       }
 
-      if (value == '.') {
+      if (v == '.') {
         if (newNumber) {
           display = '0.';
           newNumber = false;
@@ -109,74 +112,47 @@ class _CalculatorPageState extends State<CalculatorPage> {
         return;
       }
 
-      if (int.tryParse(value) != null) {
+      if (RegExp(r'^[0-9]$').hasMatch(v)) {
         if (newNumber || display == '0' || display == '錯誤') {
-          display = value;
+          display = v;
           newNumber = false;
         } else if (display.length < 15) {
-          display += value;
+          display += v;
         }
       }
     });
   }
 
-  String format(double value) {
-    if (!value.isFinite) return '錯誤';
-    if (value.abs() >= 1e15) return value.toStringAsExponential(6);
-    if (value == value.truncateToDouble()) {
-      return value.toInt().toString();
-    }
-    return value.toStringAsPrecision(10)
-        .replaceFirst(RegExp(r'\.?0+$'), '');
-  }
+  Widget button(String value) {
+    final isOperator = ['÷', '×', '-', '+', '='].contains(value);
+    final isSpecial = ['AC', '+/-', '%'].contains(value);
 
-  Widget calcButton(String text, {Color? color, Color? textColor}) {
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.all(5),
-        child: SizedBox.expand(
-          child: ElevatedButton(
-            onPressed: () => press(text),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: color ?? const Color(0xFF333333),
-              foregroundColor: textColor ?? Colors.white,
-              shape: const CircleBorder(),
-              padding: EdgeInsets.zero,
-              elevation: 0,
-            ),
-            child: FittedBox(
-              child: Text(
-                text,
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
+        child: ElevatedButton(
+          onPressed: () => press(value),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: isOperator
+                ? const Color(0xFFFF9500)
+                : isSpecial
+                    ? const Color(0xFFA5A5A5)
+                    : const Color(0xFF333333),
+            foregroundColor: isSpecial ? Colors.black : Colors.white,
+            shape: const CircleBorder(),
+            padding: EdgeInsets.zero,
+          ),
+          child: FittedBox(
+            child: Text(value, style: const TextStyle(fontSize: 28)),
           ),
         ),
       ),
     );
   }
 
-  Widget buttonRow(List<String> values) {
+  Widget row(List<String> values) {
     return Expanded(
-      child: Row(
-        children: values.map((v) {
-          final isOperator = ['÷', '×', '-', '+', '='].contains(v);
-          final isSpecial = ['AC', '+/-', '%'].contains(v);
-
-          return calcButton(
-            v,
-            color: isOperator
-                ? const Color(0xFFFF9500)
-                : isSpecial
-                    ? const Color(0xFFA5A5A5)
-                    : const Color(0xFF333333),
-            textColor: isSpecial ? Colors.black : Colors.white,
-          );
-        }).toList(),
-      ),
+      child: Row(children: values.map(button).toList()),
     );
   }
 
@@ -191,12 +167,10 @@ class _CalculatorPageState extends State<CalculatorPage> {
             children: [
               const Spacer(),
               Container(
-                width: double.infinity,
                 alignment: Alignment.centerRight,
+                width: double.infinity,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 24,
-                ),
+                    horizontal: 16, vertical: 24),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
@@ -210,11 +184,11 @@ class _CalculatorPageState extends State<CalculatorPage> {
                 ),
               ),
               const SizedBox(height: 20),
-              buttonRow(['AC', '+/-', '%', '÷']),
-              buttonRow(['7', '8', '9', '×']),
-              buttonRow(['4', '5', '6', '-']),
-              buttonRow(['1', '2', '3', '+']),
-              buttonRow(['0', '.', '=']),
+              row(['AC', '+/-', '%', '÷']),
+              row(['7', '8', '9', '×']),
+              row(['4', '5', '6', '-']),
+              row(['1', '2', '3', '+']),
+              row(['0', '.', '=']),
             ],
           ),
         ),
